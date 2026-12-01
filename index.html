@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aktievagt</title>
+<meta name="description" content="Dine aktier, nyheder, AI-vurderinger og købsmuligheder.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Aktievagt">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="ikon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="login" class="login" hidden>
+  <div class="login-kort">
+    <img src="ikon-192.png" alt="" class="login-ikon">
+    <h1>Aktievagt</h1>
+    <p class="daempet">Skriv din kode for at se dine aktier.</p>
+    <form id="login-form" autocomplete="on">
+      <input type="text" name="username" value="aktievagt" autocomplete="username" hidden>
+      <input id="kode" type="password" autocomplete="current-password" placeholder="Kode" required>
+      <label class="husk"><input id="husk" type="checkbox" checked> Husk på denne enhed</label>
+      <button type="submit" id="login-knap">Åbn</button>
+      <p id="login-fejl" class="fejl" role="alert"></p>
+    </form>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <header class="top">
+    <div>
+      <div class="top-titel" id="top-titel">Aktievagt</div>
+      <div class="top-under daempet" id="opdateret"></div>
+    </div>
+    <button class="ikon-knap" id="opdater" aria-label="Opdater">⟳</button>
+  </header>
+
+  <main id="indhold"></main>
+
+  <section id="detalje" class="detalje" hidden aria-modal="true" role="dialog">
+    <header class="top">
+      <button class="tilbage" id="tilbage" aria-label="Tilbage">‹ Tilbage</button>
+    </header>
+    <div id="detalje-indhold" class="detalje-indhold"></div>
+  </section>
+
+  <nav class="faner" id="faner">
+    <button data-fane="oversigt" class="aktiv"><span>◉</span>Oversigt</button>
+    <button data-fane="aktier"><span>≡</span>Aktier</button>
+    <button data-fane="koeb"><span>✦</span>Køb</button>
+    <button data-fane="sikkerhed"><span>◎</span>Træfsikkerhed</button>
+  </nav>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/4.3.0/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

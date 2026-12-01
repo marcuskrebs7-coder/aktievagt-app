@@ -94,7 +94,7 @@ async function indlaes(kode) {
     ? `Kurser ${naar(DATA.kurser_opdateret)} · analyse ${naar(DATA.genereret)}`
     : "Opdateret " + naar(DATA.genereret);
   const gemtFane = lagerHent(LAGER_FANE);
-  visFane(["oversigt", "aktier", "koeb", "sikkerhed"].includes(gemtFane) ? gemtFane : "oversigt");
+  visFane(["oversigt", "aktier", "koeb", "oekonomi", "sikkerhed"].includes(gemtFane) ? gemtFane : "oversigt");
 }
 function visFejlSide(e) {
   $("#login").hidden = false;
@@ -117,10 +117,10 @@ function visFane(navn) {
   fane = navn;
   lagerGem(LAGER_FANE, navn);
   document.querySelectorAll("#faner button").forEach(b => b.classList.toggle("aktiv", b.dataset.fane === navn));
-  const titler = { oversigt: "Aktievagt", aktier: "Dine aktier", koeb: "Mulige køb", sikkerhed: "Træfsikkerhed" };
+  const titler = { oversigt: "Aktievagt", aktier: "Dine aktier", koeb: "Mulige køb", oekonomi: "Økonomi", sikkerhed: "Træfsikkerhed" };
   $("#top-titel").textContent = titler[navn];
   const el = $("#indhold");
-  el.innerHTML = { oversigt: oversigt, aktier: aktierListe, koeb: koebListe, sikkerhed: sikkerhed }[navn]();
+  el.innerHTML = { oversigt: oversigt, aktier: aktierListe, koeb: koebListe, oekonomi: oekonomiSide, sikkerhed: sikkerhed }[navn]();
   efterRender(el);
   window.scrollTo(0, 0);
 }
@@ -154,6 +154,10 @@ function oversigt() {
   }).join("")}</ul>`;
   h += `</section>`;
 
+  h += regnskabsKort();
+  h += ugeKort();
+  h += sammenligningKort();
+
   if (DATA.verden) {
     h += `<section class="kort"><h2>Verden og markederne</h2><p>${esc(DATA.verden.overblik)}</p>`;
     for (const t of DATA.verden.temaer) {
@@ -168,7 +172,14 @@ function oversigt() {
   // Fordeling
   const sek = Object.entries(DATA.sektorer);
   h += `<section class="kort"><h2>Fordeling på brancher</h2><div class="soejler">${sek.map(([n, v]) => soejle(n, v, 100, pct(v, 0, false))).join("")}</div>`;
-  h += `<h3>Valuta</h3><div class="soejler">${Object.entries(DATA.valutaer).map(([n, v]) => soejle(valuta(n), v, 100, pct(v, 0, false))).join("")}</div></section>`;
+  const spr = DATA.spredning;
+  if (spr && spr.lande) h += `<h3>Lande</h3><div class="soejler">${Object.entries(spr.lande).map(([n, v]) => soejle(n, v, 100, pct(v, 0, false))).join("")}</div>`;
+  if (spr && spr.punkter.length) {
+    h += `<h3>Spredning</h3><ul class="punkt-liste">${spr.punkter.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+    if (spr.kandidater.length) h += `<p style="font-size:14px;margin:10px 0 0">Kandidater fra brancher, du ikke har meget i: ${spr.kandidater.map(k =>
+      `<button class="link-knap" data-aktie="${esc(k.ticker)}">${esc(k.navn)}</button> <span class="daempet">(${esc(k.sektor)})</span>`).join(", ")}</p>`;
+  }
+  h += `</section>`;
   h += `<p class="ansvar">${esc(DATA.ai_status)} Kurser fra Yahoo Finance, nyheder fra Google News. Ikke investeringsrådgivning. AI og tal-signaler kan tage fejl.</p>`;
   return h;
 }
@@ -244,6 +255,7 @@ function vurderingKort(navn, v, hoved = true) {
   let h = `<section class="kort"><div class="vurdering-top"><h2 style="margin:0">Vurdering fra ${esc(navn)}</h2><span class="daempet" style="font-size:13px">næste ca. 4 uger</span></div>
     <div class="stor-retning ${v.retning === "positiv" ? "op" : v.retning === "negativ" ? "ned" : ""}" style="margin-top:8px">${PIL[v.retning]}</div>
     <div class="daempet" style="font-size:14px">Sikkerhed ${esc(v.sikkerhed)} · ${v.sandsynlighed} % for at slå markedet</div>
+    ${v.genbrugt && v.vurderet ? `<div class="vurderet">Vurderet ${datoLang(v.vurderet)} (intet nyt siden)</div>` : ""}
     <p>${esc(v.opsummering)}</p>`;
   if (hoved) h += testNote();
   if (hoved) {
@@ -279,6 +291,8 @@ function visDetalje(ticker) {
   if (a.fond) h += `<section class="kort"><p>Indeksfond, der spreder pengene på mange globale aktier. Den får ingen AI-vurdering; den følger verdensmarkedet.</p></section>`;
   h += vurderingKort(DATA.ai_navn, a.ai);
   for (const [navn, v] of Object.entries(a.ai_andre || {})) h += vurderingKort(navn, v, false);
+  const regn = (DATA.regnskaber || []).filter(r => r.ticker === a.ticker).slice(0, 3);
+  for (const r of regn) h += regnskabDetalje(r);
   if (a.kvant) {
     h += `<section class="kort"><h2>Tal-signal: ${PIL[a.kvant.retning]} (${tal(a.kvant.score, 2)})</h2>
       <div class="soejler">${Object.entries(a.kvant.signaler).map(([k, v]) => signalSoejle(k, v)).join("")}</div>
@@ -289,6 +303,19 @@ function visDetalje(ticker) {
     ["Antal analytikere", n.analytikere ?? "–"], ["Næste regnskab", n.naeste_regnskab ? datoLang(n.naeste_regnskab) : "–"]];
   h += `<section class="kort"><h2>Nøgletal</h2><div class="gitter">${g.map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join("")}</div>
     ${n.beskrivelse ? `<p class="daempet" style="font-size:13px;margin-top:12px">${esc(n.beskrivelse)}</p>` : ""}</section>`;
+  const udb = ((DATA.oekonomi || {}).udbytte || {}).pr_papir?.find(x => x.ticker === a.ticker);
+  const komm = (((DATA.oekonomi || {}).udbytte || {}).kommende || []).filter(x => x.ticker === a.ticker);
+  if (udb && udb.aarligt_dkk > 0) {
+    h += `<section class="kort"><h2>Udbytte</h2><div class="gitter">
+      <div><span>Forventet om året</span><b>${tal(udb.aarligt_dkk)} kr.</b></div>
+      <div><span>Udbytteprocent</span><b>${udb.rente_pct != null ? pct(udb.rente_pct, 1, false) : "–"}</b></div></div>
+      ${komm.length ? `<p class="daempet" style="font-size:13px;margin-top:10px">Næste forventede: ca. ${datoLang(komm[0].dato)}, ca. ${tal(komm[0].beloeb_dkk)} kr. (skøn ud fra sidste år)</p>` : ""}</section>`;
+  }
+  if (a.handler && a.handler.length) {
+    h += `<section class="kort"><h2>Dine handler</h2><div class="tabel-wrap"><table><tr><th>Dato</th><th>Type</th><th class="tal">Antal</th><th class="tal">Kurs</th></tr>
+      ${a.handler.slice().reverse().map(x => `<tr><td>${datoLang(x.dato)}</td><td>${esc(x.type)}</td><td class="tal">${tal(x.antal, 0)}</td><td class="tal">${tal(x.kurs, 2)}</td></tr>`).join("")}
+      </table></div></section>`;
+  }
   if (a.nyheder.length) h += `<section class="kort"><h2>Seneste nyheder</h2>${a.nyheder.map(x =>
     `<div class="nyhed"><a href="${safeUrl(x.link)}" target="_blank" rel="noopener">${esc(x.titel)}</a><div class="meta">${esc(x.kilde)}${x.dato ? " · " + datoKort(x.dato) : ""}</div></div>`).join("")}</section>`;
   h += `<p class="ansvar">Ikke investeringsrådgivning. Træf selv dine beslutninger.</p>`;
@@ -301,6 +328,115 @@ function visDetalje(ticker) {
   $("#detalje").scrollTop = 0;
   document.body.style.overflow = "hidden";
   history.pushState({ detalje: ticker }, "");
+}
+
+// ---------- Regnskaber, uge, sammenligning ----------
+function regnskabDetalje(r, medNavn = false) {
+  const rs = r.resume;
+  const tal_ = [];
+  if (r.eps != null && r.eps_forventet != null) tal_.push(`Indtjening pr. aktie ${tal(r.eps, 2)} (forventet ${tal(r.eps_forventet, 2)})`);
+  if (r.kursreaktion && r.kursreaktion.dagen_pct != null) tal_.push(`Kursen: ${pct(r.kursreaktion.dagen_pct)} på dagen`);
+  let h = `<section class="kort"><div class="vurdering-top"><h2 style="margin:0">📊 ${medNavn ? esc(r.navn) + ": " : ""}Regnskab</h2>
+    <span class="daempet" style="font-size:13px">${datoLang(r.dato)}</span></div>`;
+  if (tal_.length) h += `<div class="daempet" style="font-size:13px;margin-top:6px">${tal_.map(esc).join(" · ")}</div>`;
+  if (rs) {
+    h += `<p><b>${esc(rs.overskrift)}</b> ${esc(rs.resultat)}</p>`;
+    if (rs.hoejdepunkter.length) h += `<ul class="punkter">${rs.hoejdepunkter.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+    h += `<h3>Fremover</h3><p>${esc(rs.forventninger)}</p><h3>Kursen</h3><p>${esc(rs.kursreaktion)}</p><h3>Hvad betyder det?</h3><p>${esc(rs.betydning)}</p>`;
+    if (r.kilder && r.kilder.length) h += `<div style="font-size:13px">${r.kilder.map(k => `<a href="${safeUrl(k.link)}" target="_blank" rel="noopener">${esc(k.titel)}</a>`).join(" · ")}</div>`;
+  } else {
+    h += `<p class="tom">Intet AI-resumé for dette regnskab.</p>`;
+  }
+  return h + `</section>`;
+}
+
+function regnskabsKort() {
+  const graense = new Date(); graense.setDate(graense.getDate() - 7);
+  const nye = (DATA.regnskaber || []).filter(r => new Date(r.dato) >= graense);
+  if (!nye.length) return "";
+  return `<section class="kort"><h2>Nye regnskaber</h2><ul class="liste vigtigt">${nye.map(r => `<li><button class="vigtigt-knap" data-aktie="${esc(r.ticker)}">
+    <span class="ik">📊</span><span class="vt"><b>${esc(r.navn)}</b> (${datoKort(r.dato)})${r.resume ? ": " + esc(r.resume.overskrift) : ""}</span><span class="pil">›</span></button></li>`).join("")}</ul></section>`;
+}
+
+function ugeKort() {
+  const u = DATA.uge;
+  if (!u) return "";
+  const alder = (Date.now() - new Date(u.til)) / 864e5;
+  if (alder > 4) return "";
+  let h = `<section class="kort"><h2>Ugen der gik (uge ${u.uge})</h2>`;
+  if (u.aendring_kr != null) h += `<div class="stor-tal ${klasse(u.aendring_kr)}">${kr(u.aendring_kr)} <span style="font-size:16px">(${pct(u.aendring_pct, 2)})</span></div>`;
+  const linje = (l) => l.map(b => `<button class="link-knap" data-aktie="${esc(b.ticker)}">${esc(b.navn)}</button> <span class="${klasse(b.pct)}">${pct(b.pct)}</span>`).join(", ");
+  if (u.bedste.length) h += `<p style="font-size:14px;margin:8px 0 2px">Bedst: ${linje(u.bedste)}</p>`;
+  if (u.vaerste.length) h += `<p style="font-size:14px;margin:2px 0">Dårligst: ${linje(u.vaerste)}</p>`;
+  if (u.haendelser.length) h += `<h3>Ugens begivenheder</h3><ul class="punkt-liste">${u.haendelser.map(e => `<li>${esc(e.ikon)} ${fed(e.tekst)}</li>`).join("")}</ul>`;
+  return h + `</section>`;
+}
+
+function sammenligningKort() {
+  const s = (DATA.oekonomi || {}).sammenligning;
+  if (!s) return "";
+  const rk = (x) => `<td class="tal ${klasse(x)}">${pct(x)}</td>`;
+  return `<section class="kort"><h2>Slår du indeksfonden?</h2>
+    ${s.konklusion ? `<p style="margin-top:0">${esc(s.konklusion)}</p>` : ""}
+    <div class="graf" data-graf="sammenligning"></div>
+    <div class="perioder" data-perioder="sammenligning">
+      ${[["1M", 31], ["3M", 92], ["6M", 183], ["1Å", 366]].map(([n, d]) => `<button data-dage="${d}" class="${d === 366 ? "aktiv" : ""}">${n}</button>`).join("")}
+    </div>
+    <div class="tabel-wrap" style="margin-top:12px"><table>
+      <tr><th></th>${s.perioder.map(p => `<th class="tal">${esc(p.navn)}</th>`).join("")}</tr>
+      <tr><td class="wrap">Dine enkeltaktier</td>${s.perioder.map(p => rk(p.aktier)).join("")}</tr>
+      <tr><td class="wrap">Hele porteføljen</td>${s.perioder.map(p => rk(p.alle)).join("")}</tr>
+      <tr><td class="wrap">${esc(s.bench_navn)}</td>${s.perioder.map(p => rk(p.fond)).join("")}</tr>
+    </table></div>
+    <div class="forklaring">${esc(s.note)}</div></section>`;
+}
+
+// ---------- Økonomi ----------
+function oekonomiSide() {
+  const o = DATA.oekonomi;
+  if (!o) return `<section class="kort"><p class="tom">Økonomi-tallene kommer med næste daglige rapport.</p></section>`;
+  const u = o.udbytte, s = o.skat;
+  let h = `<section class="kort"><h2>Udbytte</h2>
+    <div class="daempet">Forventet de næste 12 måneder</div><div class="stor-tal">ca. ${tal(u.aarligt_dkk)} kr.</div>
+    <div class="forklaring" style="margin-top:2px">Skøn ud fra sidste års udbytter og dit nuværende antal aktier, før skat.</div>`;
+  if (u.kommende.length) h += `<h3>Kommende (forventet)</h3><div class="tabel-wrap"><table>${u.kommende.slice(0, 8).map(k =>
+    `<tr><td>${datoKort(k.dato)}</td><td><button class="link-knap" data-aktie="${esc(k.ticker)}">${esc(k.navn)}</button></td><td class="tal">ca. ${tal(k.beloeb_dkk)} kr.</td></tr>`).join("")}</table></div>`;
+  if (u.modtaget.length) h += `<h3>Modtaget siden ${datoLang(o.startdato)}</h3><div class="tabel-wrap"><table>${u.modtaget.map(k =>
+    `<tr><td>${datoKort(k.dato)}</td><td>${esc(k.navn)}</td><td class="tal">${tal(k.beloeb_dkk)} kr.</td></tr>`).join("")}</table></div>`;
+  h += `<h3>Pr. papir</h3><div class="tabel-wrap"><table><tr><th>Papir</th><th class="tal">Om året</th><th class="tal">%</th></tr>${u.pr_papir.filter(x => x.aarligt_dkk > 0).map(x =>
+    `<tr><td class="wrap">${esc(x.navn)}</td><td class="tal">${tal(x.aarligt_dkk)} kr.</td><td class="tal">${x.rente_pct != null ? pct(x.rente_pct, 1, false) : "–"}</td></tr>`).join("")}</table></div></section>`;
+
+  h += `<section class="kort"><h2>Aktieskat ${s.aar} (skøn)</h2>
+    <div class="gitter">
+      <div><span>Aktieindkomst indtil nu</span><b>${tal(s.aktieindkomst_aar)} kr.</b></div>
+      <div><span>Skat af det</span><b>${tal(s.skat_aar)} kr.</b></div>
+      <div><span>Urealiseret gevinst</span><b class="${klasse(s.urealiseret)}">${kr(s.urealiseret)}</b></div>
+      <div><span>Skat hvis du solgte alt i dag</span><b>${tal(s.skat_hvis_alt)} kr.</b></div>
+    </div>
+    <p style="font-size:14px">Du kan realisere gevinst for ca. <b>${tal(s.plads_27)} kr.</b> mere i ${s.aar}, før du rammer 42 %-satsen.</p>
+    <ul class="punkt-liste" style="font-size:13px">
+      <li>Realiseret gevinst i år: ${kr(s.realiseret_aar)}</li>
+      <li>Udbytte i år (registreret): ${tal(s.udbytte_aar)} kr.</li>
+      ${s.lager_aar ? `<li>Lagerbeskattede papirer i år: ${kr(s.lager_aar)}</li>` : ""}
+      ${s.ask_aar ? `<li>Aktiesparekonto i år: ${kr(s.ask_aar)} (skat ca. ${tal(s.ask_skat)} kr. ved 17 %)</li>` : ""}
+    </ul>
+    <div class="note">ⓘ Skøn: 27 % op til ${tal(s.graense)} kr.${s.gift ? " (gift)" : ""}, 42 % derover. Grænsen ændres hvert år, så tjek den på skat.dk og ret den i indstillinger.yaml. Udbytte fra danske aktier er typisk allerede beskattet med 27 % ved udbetaling. Udenlandsk kildeskat og valutakursgevinster er ikke medregnet. Din endelige skat står i din årsopgørelse.</div>
+    </section>`;
+
+  const real = o.realiseret || [];
+  h += `<section class="kort"><h2>Solgte aktier</h2>`;
+  if (!real.length) h += `<p class="tom">Ingen salg registreret siden ${datoLang(o.startdato)}. Køb og salg skrives i handler.yaml, eller send et skærmbillede til Claude.</p>`;
+  else h += `<div class="tabel-wrap"><table><tr><th>Dato</th><th>Aktie</th><th class="tal">Antal</th><th class="tal">Gevinst</th></tr>${real.slice().reverse().map(r =>
+    `<tr><td>${datoKort(r.dato)}</td><td>${esc(r.navn)}</td><td class="tal">${tal(r.antal, 0)}</td><td class="tal ${klasse(r.gevinst_dkk)}">${kr(Math.round(r.gevinst_dkk))}</td></tr>`).join("")}</table></div>`;
+  h += `</section>`;
+
+  const alle = DATA.aktier.flatMap(a => (a.handler || []).map(x => ({ ...x, navn: a.navn, ticker: a.ticker })));
+  if (alle.length) {
+    alle.sort((a, b) => b.dato.localeCompare(a.dato));
+    h += `<section class="kort"><h2>Alle handler</h2><div class="tabel-wrap"><table><tr><th>Dato</th><th>Aktie</th><th>Type</th><th class="tal">Antal</th><th class="tal">Kurs</th></tr>${alle.map(x =>
+      `<tr><td>${datoKort(x.dato)}</td><td>${esc(x.navn)}</td><td>${esc(x.type)}</td><td class="tal">${tal(x.antal, 0)}</td><td class="tal">${tal(x.kurs, 2)}</td></tr>`).join("")}</table></div></section>`;
+  }
+  return h;
 }
 
 // ---------- Træfsikkerhed ----------
@@ -335,17 +471,41 @@ function efterRender(el) {
   const g = $("[data-graf=historik]", el);
   if (g) {
     const tegn = (dage) => {
-      const fra = new Date(DATA.historik.at(-1)[0]); fra.setDate(fra.getDate() - dage);
-      linjeGraf(g, DATA.historik.filter(p => new Date(p[0]) >= fra), { enhed: " kr.", dec: 0, ref: DATA.portefolje.kostpris });
+      linjeGraf(g, sidste(DATA.historik, dage), { enhed: " kr.", dec: 0, ref: DATA.portefolje.kostpris });
     };
     tegn(366);
-    $("[data-perioder=historik]", el).addEventListener("click", (ev) => {
-      const b = ev.target.closest("button[data-dage]");
-      if (!b) return;
-      ev.currentTarget.querySelectorAll("button").forEach(x => x.classList.toggle("aktiv", x === b));
-      tegn(+b.dataset.dage);
-    });
+    periodeKnapper($("[data-perioder=historik]", el), tegn);
   }
+  const s = $("[data-graf=sammenligning]", el);
+  const sml = (DATA.oekonomi || {}).sammenligning;
+  if (s && sml) {
+    const farver = ["var(--s1)", "var(--s2)", "var(--s3)"];
+    const tegn = (dage) => {
+      const serier = Object.entries(sml.serier).map(([navn, pk], i) => {
+        const del = sidste(pk, dage);
+        const base = del.length ? del[0][1] : 1;
+        const kort = navn.startsWith("Dine") ? "Enkeltaktier" : navn.startsWith("Hele") ? "Portefølje" : "Indeksfond";
+        return { navn, kort, farve: farver[i % 3], punkter: del.map(([d, v]) => [d, v / base * 100 - 100]) };
+      });
+      grafFlere(s, serier, { enhed: " %", dec: 1, nul: true, fortegn: true });
+    };
+    tegn(366);
+    periodeKnapper($("[data-perioder=sammenligning]", el), tegn);
+  }
+}
+function sidste(punkter, dage) {
+  if (!punkter || !punkter.length) return [];
+  const fra = new Date(punkter.at(-1)[0]); fra.setDate(fra.getDate() - dage);
+  return punkter.filter(p => new Date(p[0]) >= fra);
+}
+function periodeKnapper(el, tegn) {
+  if (!el) return;
+  el.addEventListener("click", (ev) => {
+    const b = ev.target.closest("button[data-dage]");
+    if (!b) return;
+    el.querySelectorAll("button").forEach(x => x.classList.toggle("aktiv", x === b));
+    tegn(+b.dataset.dage);
+  });
 }
 
 function paentTrin(raa) {
@@ -354,58 +514,69 @@ function paentTrin(raa) {
   return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
 }
 
-function linjeGraf(el, punkter, { enhed = "", dec = 0, ref = null } = {}) {
-  if (!punkter || punkter.length < 2) { el.innerHTML = ""; return; }
+function linjeGraf(el, punkter, opts = {}) {
+  grafFlere(el, [{ navn: "", farve: "var(--accent)", punkter }], opts);
+}
+
+function grafFlere(el, serier, { enhed = "", dec = 0, ref = null, nul = false, fortegn = false } = {}) {
+  serier = serier.filter(s => s.punkter && s.punkter.length > 1);
+  if (!serier.length) { el.innerHTML = ""; return; }
   const B = Math.max(280, Math.round(el.clientWidth || 340)), H = 200, ml = 2, mr = 54, mt = 22, mb = 24;
-  const xs = punkter.map(p => new Date(p[0]).getTime()), ys = punkter.map(p => p[1]);
-  let lo = Math.min(...ys, ref ?? Infinity), hi = Math.max(...ys, ref ?? -Infinity);
+  const xs = serier[0].punkter.map(p => new Date(p[0]).getTime());
+  const alleY = serier.flatMap(s => s.punkter.map(p => p[1]));
+  let lo = Math.min(...alleY, ref ?? Infinity, nul ? 0 : Infinity), hi = Math.max(...alleY, ref ?? -Infinity, nul ? 0 : -Infinity);
   const pad = (hi - lo) * 0.08 || 1; lo -= pad; hi += pad;
-  const x = t => ml + (t - xs[0]) / (xs.at(-1) - xs[0]) * (B - ml - mr);
+  const t0 = Math.min(...serier.map(s => new Date(s.punkter[0][0]).getTime()));
+  const t1 = Math.max(...serier.map(s => new Date(s.punkter.at(-1)[0]).getTime()));
+  const x = t => ml + (t - t0) / (t1 - t0 || 1) * (B - ml - mr);
   const y = v => mt + (hi - v) / (hi - lo) * (H - mt - mb);
-  const sti = punkter.map((p, i) => `${i ? "L" : "M"}${x(xs[i]).toFixed(1)},${y(p[1]).toFixed(1)}`).join("");
+  const fmt = (v, d) => (fortegn && v > 0 ? "+" : "") + tal(v, d);
   const trin = paentTrin((hi - lo) / 6);
   let gitter = "";
   for (let v = Math.ceil(lo / trin) * trin; v <= hi; v += trin) {
-    const yy = y(v);
-    const d = trin >= 1 ? 0 : Math.min(2, Math.ceil(-Math.log10(trin)));
+    const yy = y(v), d = trin >= 1 ? 0 : Math.min(2, Math.ceil(-Math.log10(trin)));
     gitter += `<line x1="${ml}" x2="${B - mr}" y1="${yy}" y2="${yy}" stroke="var(--streg)" stroke-width="1"/>
-      <text x="${B - mr + 6}" y="${yy + 4}" font-size="12" fill="var(--tekst2)">${esc(tal(v, d))}</text>`;
+      <text x="${B - mr + 6}" y="${yy + 4}" font-size="12" fill="var(--tekst2)">${esc(fmt(v, d))}</text>`;
   }
-  // Månedsetiketter
-  let etiketter = "", sidst = -1;
-  const spand = (xs.at(-1) - xs[0]) / 864e5;
-  const hver = spand > 200 ? 3 : spand > 100 ? 2 : 1;
+  let etiketter = "", sidstM = -1;
+  const spand = (t1 - t0) / 864e5, hver = spand > 200 ? 3 : spand > 100 ? 2 : 1;
   xs.forEach((t, i) => {
-    const d = new Date(t), m = d.getMonth();
-    if (m !== sidst && i > 0 && m % hver === 0) {
-      etiketter += `<text x="${x(t)}" y="${H - 4}" font-size="12" fill="var(--tekst2)" text-anchor="middle">${MD[m]}</text>`;
-    }
-    if (m !== sidst) sidst = m;
+    const m = new Date(t).getMonth();
+    if (m !== sidstM && i > 0 && m % hver === 0) etiketter += `<text x="${x(t)}" y="${H - 4}" font-size="12" fill="var(--tekst2)" text-anchor="middle">${MD[m]}</text>`;
+    if (m !== sidstM) sidstM = m;
   });
   const refLinje = ref != null ? `<line x1="${ml}" x2="${B - mr}" y1="${y(ref)}" y2="${y(ref)}" stroke="var(--tekst2)" stroke-dasharray="4 3" stroke-width="1"/>` : "";
-  el.innerHTML = `<svg viewBox="0 0 ${B} ${H}" role="img" aria-label="Graf">
-      ${gitter}${refLinje}${etiketter}
-      <path d="${sti}" fill="none" stroke="var(--accent)" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>
-      <line class="kryds" y1="${mt}" y2="${H - mb}" stroke="var(--akse)" stroke-width="1" visibility="hidden"/>
-      <circle class="prik" r="5" fill="var(--accent)" stroke="var(--kort)" stroke-width="2" visibility="hidden"/>
-      <rect x="0" y="0" width="${B}" height="${H}" fill="transparent" class="flade"/>
-    </svg><div class="tip" hidden></div>`;
-  const svg = $("svg", el), kryds = $(".kryds", el), prik = $(".prik", el), tip = $(".tip", el);
+  const nulLinje = nul ? `<line x1="${ml}" x2="${B - mr}" y1="${y(0)}" y2="${y(0)}" stroke="var(--akse)" stroke-width="1"/>` : "";
+  const stier = serier.map(s => `<path d="${s.punkter.map((p, i) => `${i ? "L" : "M"}${x(new Date(p[0]).getTime()).toFixed(1)},${y(p[1]).toFixed(1)}`).join("")}"
+      fill="none" stroke="${s.farve}" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"/>`).join("");
+  const prikker = serier.map((s, i) => `<circle class="prik" data-i="${i}" r="5" fill="${s.farve}" stroke="var(--kort)" stroke-width="2" visibility="hidden"/>`).join("");
+  const legende = serier.length > 1 ? `<div class="legende">${serier.map(s => `<span style="--farve:${s.farve}">${esc(s.navn)}</span>`).join("")}</div>` : "";
+  el.innerHTML = `<svg viewBox="0 0 ${B} ${H}" role="img" aria-label="Graf">${gitter}${refLinje}${nulLinje}${etiketter}${stier}
+      <line class="kryds" y1="${mt}" y2="${H - mb}" stroke="var(--akse)" stroke-width="1" visibility="hidden"/>${prikker}
+    </svg><div class="tip" hidden></div>${legende}`;
+  const svg = $("svg", el), kryds = $(".kryds", el), tip = $(".tip", el);
+  function naermest(pk, t) {
+    let i = 0, bedst = Infinity;
+    pk.forEach((p, j) => { const d = Math.abs(new Date(p[0]).getTime() - t); if (d < bedst) { bedst = d; i = j; } });
+    return pk[i];
+  }
   function vis(ev) {
     const r = svg.getBoundingClientRect();
     const px = ((ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left) / r.width * B;
-    const t = xs[0] + (px - ml) / (B - ml - mr) * (xs.at(-1) - xs[0]);
-    let i = 0, bedst = Infinity;
-    xs.forEach((v, j) => { const d = Math.abs(v - t); if (d < bedst) { bedst = d; i = j; } });
-    const cx = x(xs[i]), cy = y(ys[i]);
+    const t = t0 + (px - ml) / (B - ml - mr) * (t1 - t0);
+    const forste = naermest(serier[0].punkter, t), tt = new Date(forste[0]).getTime(), cx = x(tt);
     kryds.setAttribute("x1", cx); kryds.setAttribute("x2", cx); kryds.setAttribute("visibility", "visible");
-    prik.setAttribute("cx", cx); prik.setAttribute("cy", cy); prik.setAttribute("visibility", "visible");
+    const linjer = serier.map((s, i) => {
+      const p = naermest(s.punkter, tt), c = el.querySelector(`.prik[data-i="${i}"]`);
+      c.setAttribute("cx", x(new Date(p[0]).getTime())); c.setAttribute("cy", y(p[1])); c.setAttribute("visibility", "visible");
+      const n = s.kort || s.navn;
+      return (n ? `<span style="color:${s.farve}">●</span> ${esc(n)}: ` : "") + `<b>${esc(fmt(p[1], dec) + enhed)}</b>`;
+    });
     tip.hidden = false;
-    tip.textContent = `${datoLang(punkter[i][0])}: ${tal(ys[i], dec)}${enhed}`;
-    const venstre = Math.min(Math.max(cx / B * r.width, 70), r.width - 70);
-    tip.style.left = venstre + "px";
+    tip.innerHTML = `<b>${esc(datoLang(forste[0]))}</b><br>${linjer.join("<br>")}`;
+    tip.style.left = Math.min(Math.max(cx / B * r.width, 80), r.width - 80) + "px";
   }
-  function skjul() { kryds.setAttribute("visibility", "hidden"); prik.setAttribute("visibility", "hidden"); tip.hidden = true; }
+  function skjul() { kryds.setAttribute("visibility", "hidden"); el.querySelectorAll(".prik").forEach(c => c.setAttribute("visibility", "hidden")); tip.hidden = true; }
   svg.addEventListener("pointermove", vis);
   svg.addEventListener("pointerdown", vis);
   svg.addEventListener("pointerleave", skjul);
@@ -419,6 +590,35 @@ window.addEventListener("resize", () => {
   clearTimeout(drejTimer);
   drejTimer = setTimeout(() => { if (DATA && fane === "oversigt" && $("#detalje").hidden) visFane("oversigt"); }, 250);
 });
+
+// ---------- Indstillinger ----------
+const LAGER_TEMA = "aktievagt-tema", LAGER_SKRIFT = "aktievagt-skrift";
+function anvendIndstillinger() {
+  const tema = lagerHent(LAGER_TEMA) || "auto";
+  if (tema === "auto") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme", tema);
+  document.documentElement.style.setProperty("--zoom", lagerHent(LAGER_SKRIFT) || "1");
+  document.querySelectorAll("[data-valg=tema] button").forEach(b => b.classList.toggle("aktiv", b.dataset.v === tema));
+  document.querySelectorAll("[data-valg=skrift] button").forEach(b => b.classList.toggle("aktiv", b.dataset.v === (lagerHent(LAGER_SKRIFT) || "1")));
+}
+$("#indstillinger-knap").addEventListener("click", () => { anvendIndstillinger(); $("#indstillinger").hidden = false; });
+$("#luk-indstillinger").addEventListener("click", () => { $("#indstillinger").hidden = true; });
+$("#indstillinger").addEventListener("click", (ev) => {
+  if (ev.target.id === "indstillinger") { $("#indstillinger").hidden = true; return; }
+  const b = ev.target.closest(".valg button");
+  if (!b) return;
+  lagerGem(b.parentElement.dataset.valg === "tema" ? LAGER_TEMA : LAGER_SKRIFT, b.dataset.v);
+  anvendIndstillinger();
+  if (DATA) visFane(fane);
+});
+$("#log-ud").addEventListener("click", () => {
+  lagerSlet(LAGER_KODE);
+  DATA = null;
+  $("#indstillinger").hidden = true;
+  $("#kode").value = "";
+  visLogin("Du er logget ud.");
+});
+anvendIndstillinger();
 
 // ---------- Start ----------
 if ("serviceWorker" in navigator) {

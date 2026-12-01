@@ -39,7 +39,10 @@
       <div class="top-titel" id="top-titel">Aktievagt</div>
       <div class="top-under daempet" id="opdateret"></div>
     </div>
-    <button class="ikon-knap" id="opdater" aria-label="Opdater">⟳</button>
+    <div class="top-knapper">
+      <button class="ikon-knap" id="opdater" aria-label="Opdater">⟳</button>
+      <button class="ikon-knap" id="indstillinger-knap" aria-label="Indstillinger">⚙︎</button>
+    </div>
   </header>
 
   <main id="indhold"></main>
@@ -51,11 +54,29 @@
     <div id="detalje-indhold" class="detalje-indhold"></div>
   </section>
 
+  <section id="indstillinger" class="ark" hidden role="dialog" aria-modal="true" aria-label="Indstillinger">
+    <div class="ark-indhold">
+      <div class="ark-top"><h2>Indstillinger</h2><button class="ikon-knap" id="luk-indstillinger" aria-label="Luk">✕</button></div>
+      <h3>Tema</h3>
+      <div class="valg" data-valg="tema">
+        <button data-v="auto">Automatisk</button><button data-v="light">Lys</button><button data-v="dark">Mørk</button>
+      </div>
+      <h3>Skriftstørrelse</h3>
+      <div class="valg" data-valg="skrift">
+        <button data-v="1">Normal</button><button data-v="1.12">Stor</button><button data-v="1.25">Ekstra stor</button>
+      </div>
+      <h3>Konto</h3>
+      <button class="fare" id="log-ud">Log ud på denne enhed</button>
+      <p class="forklaring">Koden glemmes på denne enhed. Næste gang skal du skrive den igen.</p>
+    </div>
+  </section>
+
   <nav class="faner" id="faner">
     <button data-fane="oversigt" class="aktiv"><span>◉</span>Oversigt</button>
     <button data-fane="aktier"><span>≡</span>Aktier</button>
     <button data-fane="koeb"><span>✦</span>Køb</button>
-    <button data-fane="sikkerhed"><span>◎</span>Træfsikkerhed</button>
+    <button data-fane="oekonomi"><span>kr</span>Økonomi</button>
+    <button data-fane="sikkerhed"><span>◎</span>Test</button>
   </nav>
 </div>
 

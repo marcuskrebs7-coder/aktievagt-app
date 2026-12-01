@@ -11,6 +11,7 @@
   --ned: #c42b2c;
   --neg-bar: #f47230;
   --skygge: 0 1px 2px rgba(0,0,0,.06), 0 1px 8px rgba(0,0,0,.04);
+  --s1: #257de0; --s2: #f47230; --s3: #00b894;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -18,12 +19,14 @@
     --flade: #191919; --side: #0b0b0b; --kort: #191919; --tekst: #efefef; --tekst2: #9c9c9c;
     --streg: #303030; --akse: #474747; --accent: #338ced; --op: #53c556; --ned: #eb6263;
     --neg-bar: #e76624; --skygge: none; color-scheme: dark;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888;
   }
 }
 :root[data-theme="dark"] {
   --flade: #191919; --side: #0b0b0b; --kort: #191919; --tekst: #efefef; --tekst2: #9c9c9c;
   --streg: #303030; --akse: #474747; --accent: #338ced; --op: #53c556; --ned: #eb6263;
   --neg-bar: #e76624; --skygge: none; color-scheme: dark;
+  --s1: #338ced; --s2: #e76624; --s3: #00a888;
 }
 
 * { box-sizing: border-box; }
@@ -59,7 +62,7 @@ button { font: inherit; color: inherit; }
 .top-under { font-size: 13px; }
 .ikon-knap { border: 0; background: none; font-size: 22px; padding: 4px 8px; cursor: pointer; color: var(--accent); }
 main { padding: 12px 16px calc(84px + env(safe-area-inset-bottom)); max-width: 720px; margin: 0 auto; }
-.faner { position: fixed; bottom: 0; left: 0; right: 0; z-index: 6; display: grid; grid-template-columns: repeat(4, 1fr);
+.faner { position: fixed; bottom: 0; left: 0; right: 0; z-index: 6; display: grid; grid-template-columns: repeat(5, 1fr);
   background: var(--flade); border-top: 1px solid var(--streg); padding-bottom: env(safe-area-inset-bottom); }
 .faner button { border: 0; background: none; padding: 8px 2px 10px; font-size: 11px; color: var(--tekst2);
   display: grid; justify-items: center; gap: 2px; cursor: pointer; }
@@ -147,3 +150,37 @@ td.tal, th.tal { text-align: right; font-variant-numeric: tabular-nums; }
 .note { font-size: 13px; line-height: 1.4; color: var(--tekst2); background: var(--side); border: 1px solid var(--streg);
   border-radius: 10px; padding: 8px 10px; margin: 10px 0 4px; }
 .ansvar { font-size: 12px; color: var(--tekst2); margin: 16px 4px; }
+
+/* Skriftstørrelse */
+main, .detalje-indhold { zoom: var(--zoom, 1); }
+
+/* Top-knapper og indstillinger */
+.top-knapper { display: flex; gap: 2px; }
+.ark { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.35); display: flex; align-items: flex-end; }
+.ark-indhold { background: var(--flade); width: 100%; max-width: 720px; margin: 0 auto; border-radius: 18px 18px 0 0;
+  padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); }
+.ark-top { display: flex; justify-content: space-between; align-items: center; }
+.ark h2 { margin: 0; font-size: 19px; }
+.ark h3 { font-size: 14px; color: var(--tekst2); margin: 18px 0 8px; font-weight: 600; }
+.valg { display: flex; gap: 6px; }
+.valg button { flex: 1; border: 1px solid var(--streg); background: var(--kort); border-radius: 10px; padding: 10px 4px;
+  font-size: 14px; cursor: pointer; }
+.valg button.aktiv { background: var(--accent); border-color: var(--accent); color: #fff; }
+.fare { width: 100%; border: 1px solid var(--ned); color: var(--ned); background: none; border-radius: 10px; padding: 10px; font-size: 15px; cursor: pointer; }
+
+/* Forklaring til grafer med flere linjer */
+.legende { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--tekst2); margin-top: 8px; }
+.legende span::before { content: ""; display: inline-block; width: 14px; height: 3px; border-radius: 2px;
+  background: var(--farve); vertical-align: middle; margin-right: 6px; }
+.graf .tip { white-space: nowrap; text-align: left; font-size: 12px; line-height: 1.35; }
+.tabel-wrap td.tal, .tabel-wrap td:first-child { white-space: nowrap; }
+.tabel-wrap td.wrap { white-space: normal; }
+
+/* Tal-tabeller i kort */
+.tabel-wrap td.op, .tabel-wrap td.ned { font-weight: 600; }
+.stor-tal { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.punkt-liste { list-style: none; padding: 0; margin: 0; }
+.punkt-liste li { padding: 6px 0; border-top: 1px solid var(--streg); font-size: 14px; }
+.punkt-liste li:first-child { border-top: 0; }
+.link-knap { border: 0; background: none; color: var(--accent); padding: 0; font: inherit; cursor: pointer; text-align: left; }
+.vurderet { font-size: 12px; color: var(--tekst2); }

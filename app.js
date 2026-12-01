@@ -21,9 +21,9 @@ function tal(x, dec = 0) { return x == null || isNaN(x) ? "–" : nf(dec).format
 function pct(x, dec = 1, fortegn = true) {
   if (x == null || isNaN(x)) return "–";
   if (Math.abs(x) < Math.pow(10, -dec) / 2) x = 0;
-  return (fortegn && x > 0 ? "+" : "") + nf(dec).format(x) + " %";
+  return (fortegn && x > 0 ? "+" : "") + nf(dec).format(x) + "\u00a0%";
 }
-function kr(x) { return x == null ? "–" : (x > 0 ? "+" : "") + tal(x) + " kr."; }
+function kr(x) { return x == null ? "–" : (x > 0 ? "+" : "") + tal(x) + "\u00a0kr."; }
 function klasse(x) { return x == null ? "" : x > 0 ? "op" : x < 0 ? "ned" : ""; }
 function valuta(v) { return v === "GBp" ? "pence" : v; }
 const MD = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
@@ -145,8 +145,13 @@ function oversigt() {
 
   h += `<section class="kort"><h2>Vigtigt i dag</h2>`;
   if (!DATA.vigtigt.length) h += `<p class="tom">Intet særligt i dag.</p>`;
-  else h += `<ul class="liste vigtigt">${DATA.vigtigt.map(v =>
-    `<li><span class="ik">${esc(v.ikon)}</span><span>${fed(v.tekst)}</span></li>`).join("")}</ul>`;
+  else h += `<ul class="liste vigtigt">${DATA.vigtigt.map(v => {
+    const findes = v.ticker && [...DATA.aktier, ...DATA.muligheder].some(x => x.ticker === v.ticker);
+    const indhold = `<span class="ik">${esc(v.ikon)}</span><span class="vt">${fed(v.tekst)}</span>`;
+    return findes
+      ? `<li><button class="vigtigt-knap" data-aktie="${esc(v.ticker)}">${indhold}<span class="pil">›</span></button></li>`
+      : `<li>${indhold}</li>`;
+  }).join("")}</ul>`;
   h += `</section>`;
 
   if (DATA.verden) {
@@ -191,12 +196,14 @@ function aktierListe() {
       <span class="under">${a.fond ? "Indeksfond" : chip(a.ai) || esc(a.sektor)} · andel ${pct(a.vaegt, 0, false)}</span>
       <span class="hoejre under"><span class="${klasse(a.dag_pct)}">${pct(a.dag_pct)}</span> i dag · <span class="${klasse(a.gevinst_pct)}">${pct(a.gevinst_pct, 0)}</span> i alt</span>
     </button></li>`).join("")}</ul></section>
+    <div style="margin-top:4px">${testNote(true)}</div>
     <p class="ansvar">Tryk på en aktie for AI-vurdering, nyheder, nøgletal og graf.</p>`;
 }
 
 function koebListe() {
   if (!DATA.muligheder.length) return `<section class="kort"><p class="tom">Ingen aktier på søgelisten ser særligt lovende ud i dag.</p></section>`;
   return `<p class="daempet" style="font-size:14px;margin:4px 4px 12px">Aktier du ikke ejer, der scorer højt på tal-signalerne. Kandidater, der er værd at undersøge nærmere.</p>
+  <div style="margin:0 0 12px">${testNote(true)}</div>
   <section class="kort"><ul class="liste">${DATA.muligheder.map(a => `<li>
     <button class="raekke" data-aktie="${esc(a.ticker)}">
       <span class="navn">${esc(a.navn)}</span>
@@ -215,12 +222,30 @@ document.addEventListener("click", (ev) => {
 $("#tilbage").addEventListener("click", () => history.back());
 window.addEventListener("popstate", () => { $("#detalje").hidden = true; document.body.style.overflow = ""; });
 
+function testNote(kort = false) {
+  const t = (DATA.ai_test || []).filter(x => x.antal >= 20);
+  const periode = (h) => h >= 55 ? `${Math.round(h / 21)} måneder` : `${Math.round(h / 5)} uger`;
+  let tekst;
+  if (t.length) {
+    const dele = t.map(x => `${periode(x.horisont)}: ${pct(x.hitrate * 100, 0, false)} rigtige`).join(", ");
+    const daarlig = t.every(x => x.hitrate < 0.55);
+    tekst = daarlig
+      ? `I test på perioden ${datoKort(t.map(x => x.fra).sort()[0])}–${datoKort(t.map(x => x.til).sort().at(-1))} ramte AI'ens vurderinger ikke bedre end tilfældigt (${dele}; 50 % = gætning). Tal-signalerne gjorde det heller ikke bedre.`
+      : `I test ramte AI'en: ${dele} (50 % = gætning). Testperioden er kort, så tag det med forbehold.`;
+  } else {
+    tekst = "AI-vurderinger har i test ikke vist sig bedre end tilfældigt til at forudsige kurser.";
+  }
+  const brug = " Brug vurderingen som perspektiv på nyhederne, ikke som købs- eller salgssignal.";
+  return `<div class="note">ⓘ ${esc(kort ? tekst.split(" (")[0] + "." : tekst)}${esc(brug)}</div>`;
+}
+
 function vurderingKort(navn, v, hoved = true) {
   if (!v) return "";
-  let h = `<section class="kort"><div class="vurdering-top"><h2 style="margin:0">${esc(navn)}s vurdering</h2><span class="daempet" style="font-size:13px">næste ca. 4 uger</span></div>
+  let h = `<section class="kort"><div class="vurdering-top"><h2 style="margin:0">Vurdering fra ${esc(navn)}</h2><span class="daempet" style="font-size:13px">næste ca. 4 uger</span></div>
     <div class="stor-retning ${v.retning === "positiv" ? "op" : v.retning === "negativ" ? "ned" : ""}" style="margin-top:8px">${PIL[v.retning]}</div>
     <div class="daempet" style="font-size:14px">Sikkerhed ${esc(v.sikkerhed)} · ${v.sandsynlighed} % for at slå markedet</div>
     <p>${esc(v.opsummering)}</p>`;
+  if (hoved) h += testNote();
   if (hoved) {
     if (v.begrundelse.length) h += `<ul class="punkter">${v.begrundelse.map(b => `<li>${esc(b)}</li>`).join("")}</ul>`;
     if (v.passer) h += `<h3>I din portefølje</h3><p>${esc(v.passer)}</p>`;

@@ -91,6 +91,11 @@ main { padding: 12px 16px calc(84px + env(safe-area-inset-bottom)); max-width: 7
 .vigtigt li { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid var(--streg); }
 .vigtigt li:first-child { border-top: 0; }
 .vigtigt .ik { flex: 0 0 auto; }
+.vigtigt li:has(> .vigtigt-knap) { padding: 0; }
+.vigtigt-knap { display: flex; gap: 10px; width: 100%; padding: 8px 0; border: 0; background: none; text-align: left;
+  cursor: pointer; align-items: flex-start; }
+.vigtigt-knap .vt { flex: 1; }
+.vigtigt-knap .pil { flex: 0 0 auto; color: var(--tekst2); font-size: 20px; line-height: 1.1; }
 .forklaring { font-size: 12px; color: var(--tekst2); margin-top: 8px; }
 
 /* Graf */
@@ -139,4 +144,6 @@ td.tal, th.tal { text-align: right; font-variant-numeric: tabular-nums; }
 .md p, .md li { font-size: 14px; }
 .md table { display: block; overflow-x: auto; }
 .tom { color: var(--tekst2); font-size: 14px; }
+.note { font-size: 13px; line-height: 1.4; color: var(--tekst2); background: var(--side); border: 1px solid var(--streg);
+  border-radius: 10px; padding: 8px 10px; margin: 10px 0 4px; }
 .ansvar { font-size: 12px; color: var(--tekst2); margin: 16px 4px; }

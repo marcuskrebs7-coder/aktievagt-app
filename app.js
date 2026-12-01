@@ -84,10 +84,15 @@ async function indlaes(kode) {
   DATA = await dekrypter(pakke, kode);
   $("#login").hidden = true;
   $("#app").hidden = false;
-  const g = new Date(DATA.genereret);
-  const i_dag = new Date().toDateString() === g.toDateString();
-  $("#opdateret").textContent = "Opdateret " + (i_dag ? "i dag" : datoLang(DATA.genereret)) +
-    " kl. " + g.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
+  const naar = (iso) => {
+    const g = new Date(iso);
+    const dag = new Date().toDateString() === g.toDateString() ? "i dag" : datoKort(iso);
+    return dag + " kl. " + g.toLocaleTimeString("da-DK", { hour: "2-digit", minute: "2-digit" });
+  };
+  const kurserNyere = DATA.kurser_opdateret && new Date(DATA.kurser_opdateret) > new Date(DATA.genereret);
+  $("#opdateret").textContent = kurserNyere
+    ? `Kurser ${naar(DATA.kurser_opdateret)} · analyse ${naar(DATA.genereret)}`
+    : "Opdateret " + naar(DATA.genereret);
   const gemtFane = lagerHent(LAGER_FANE);
   visFane(["oversigt", "aktier", "koeb", "sikkerhed"].includes(gemtFane) ? gemtFane : "oversigt");
 }

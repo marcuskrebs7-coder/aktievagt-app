@@ -65,6 +65,18 @@
       <div class="valg" data-valg="skrift">
         <button data-v="1">Normal</button><button data-v="1.12">Stor</button><button data-v="1.25">Ekstra stor</button>
       </div>
+      <h3>Notifikationer</h3>
+      <p id="push-status" class="forklaring" style="margin-top:0"></p>
+      <button class="primaer" id="push-til">Slå notifikationer til</button>
+      <div id="push-kode-boks" hidden>
+        <p class="forklaring">Sidste trin: kopiér koden herunder og gem den på GitHub som secret med navnet <b>PUSH_ABONNEMENT</b>. Derefter kommer beskederne fra næste kørsel.</p>
+        <textarea id="push-kode" readonly rows="4" aria-label="Kode til GitHub"></textarea>
+        <div class="knap-raekke">
+          <button id="push-kopier">Kopiér kode</button>
+          <a id="push-github" class="knap" target="_blank" rel="noopener">Åbn GitHub</a>
+        </div>
+      </div>
+      <button class="sekundaer" id="push-test" hidden>Vis en testbesked</button>
       <h3>Konto</h3>
       <button class="fare" id="log-ud">Log ud på denne enhed</button>
       <p class="forklaring">Koden glemmes på denne enhed. Næste gang skal du skrive den igen.</p>

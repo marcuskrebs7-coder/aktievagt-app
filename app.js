@@ -95,6 +95,7 @@ async function indlaes(kode) {
     : "Opdateret " + naar(DATA.genereret);
   const gemtFane = lagerHent(LAGER_FANE);
   visFane(["oversigt", "aktier", "koeb", "oekonomi", "sikkerhed"].includes(gemtFane) ? gemtFane : "oversigt");
+  aabnFraAdresse();
 }
 function visFejlSide(e) {
   $("#login").hidden = false;
@@ -317,7 +318,9 @@ function visDetalje(ticker) {
       </table></div></section>`;
   }
   if (a.nyheder.length) h += `<section class="kort"><h2>Seneste nyheder</h2>${a.nyheder.map(x =>
-    `<div class="nyhed"><a href="${safeUrl(x.link)}" target="_blank" rel="noopener">${esc(x.titel)}</a><div class="meta">${esc(x.kilde)}${x.dato ? " · " + datoKort(x.dato) : ""}</div></div>`).join("")}</section>`;
+    `<div class="nyhed"><a href="${safeUrl(x.link)}" target="_blank" rel="noopener">${esc(x.titel)}</a>
+      <div class="meta">${x.officiel ? '<span class="officiel">★ Officiel meddelelse</span> · ' : ""}${esc(x.kilde)}${x.dato ? " · " + datoKort(x.dato) : ""}</div>
+      ${x.resume ? `<div class="resume">${esc(x.resume)}</div>` : ""}</div>`).join("")}</section>`;
   h += `<p class="ansvar">Ikke investeringsrådgivning. Træf selv dine beslutninger.</p>`;
 
   const el = $("#detalje-indhold");
@@ -601,7 +604,7 @@ function anvendIndstillinger() {
   document.querySelectorAll("[data-valg=tema] button").forEach(b => b.classList.toggle("aktiv", b.dataset.v === tema));
   document.querySelectorAll("[data-valg=skrift] button").forEach(b => b.classList.toggle("aktiv", b.dataset.v === (lagerHent(LAGER_SKRIFT) || "1")));
 }
-$("#indstillinger-knap").addEventListener("click", () => { anvendIndstillinger(); $("#indstillinger").hidden = false; });
+$("#indstillinger-knap").addEventListener("click", () => { anvendIndstillinger(); visPushStatus(); $("#indstillinger").hidden = false; });
 $("#luk-indstillinger").addEventListener("click", () => { $("#indstillinger").hidden = true; });
 $("#indstillinger").addEventListener("click", (ev) => {
   if (ev.target.id === "indstillinger") { $("#indstillinger").hidden = true; return; }
@@ -619,6 +622,84 @@ $("#log-ud").addEventListener("click", () => {
   visLogin("Du er logget ud.");
 });
 anvendIndstillinger();
+
+// ---------- Notifikationer ----------
+function b64uTekst(s) {
+  return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function pushUnderstoettet() {
+  return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window && crypto.subtle;
+}
+async function visPushStatus() {
+  const st = $("#push-status");
+  if (!pushUnderstoettet()) {
+    st.textContent = "Notifikationer virker ikke her. Åbn Aktievagt fra ikonet på hjemmeskærmen (Chrome eller Samsung Internet).";
+    $("#push-til").hidden = true;
+    return;
+  }
+  if (Notification.permission === "denied") {
+    st.textContent = "Notifikationer er blokeret for Aktievagt. Slå dem til i telefonens indstillinger under Apps → Aktievagt (eller browseren) → Notifikationer.";
+    return;
+  }
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription();
+  st.textContent = sub ? "✅ Notifikationer er slået til på denne telefon. Tryk igen, hvis du skal lave en ny kode."
+                       : "Få besked om store kursbevægelser, regnskaber og dagens resultat direkte fra Aktievagt.";
+  $("#push-til").textContent = sub ? "Lav ny kode" : "Slå notifikationer til";
+  $("#push-test").hidden = !sub && Notification.permission !== "granted";
+}
+$("#push-til").addEventListener("click", async () => {
+  const st = $("#push-status");
+  try {
+    if (!pushUnderstoettet()) return visPushStatus();
+    const tilladelse = await Notification.requestPermission();
+    if (tilladelse !== "granted") { st.textContent = "Du skal give Aktievagt lov til at vise notifikationer."; return; }
+    st.textContent = "Opretter …";
+    const reg = await navigator.serviceWorker.ready;
+    const gammel = await reg.pushManager.getSubscription();
+    if (gammel) await gammel.unsubscribe();
+    // Nøgleparret laves her på telefonen; den private del indgår kun i koden, du selv gemmer på GitHub.
+    const par = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+    const raa = new Uint8Array(await crypto.subtle.exportKey("raw", par.publicKey));
+    const jwk = await crypto.subtle.exportKey("jwk", par.privateKey);
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raa });
+    const s = sub.toJSON();
+    $("#push-kode").value = "AV1." + b64uTekst(JSON.stringify({ s: { endpoint: s.endpoint, keys: s.keys }, d: jwk.d }));
+    const ejer = location.hostname.endsWith(".github.io") ? location.hostname.split(".")[0] : null;
+    $("#push-github").href = ejer ? `https://github.com/${ejer}/aktievagt/settings/secrets/actions/new` : "https://github.com";
+    $("#push-kode-boks").hidden = false;
+    $("#push-test").hidden = false;
+    st.textContent = "✅ Notifikationer er slået til på denne telefon.";
+  } catch (e) {
+    st.textContent = "Det lykkedes ikke: " + (e.message || e) + ". Prøv at åbne Aktievagt fra ikonet på hjemmeskærmen.";
+  }
+});
+$("#push-kopier").addEventListener("click", async () => {
+  const felt = $("#push-kode");
+  try { await navigator.clipboard.writeText(felt.value); } catch { felt.select(); document.execCommand("copy"); }
+  $("#push-kopier").textContent = "Kopieret ✓";
+  setTimeout(() => { $("#push-kopier").textContent = "Kopiér kode"; }, 2500);
+});
+$("#push-test").addEventListener("click", async () => {
+  const reg = await navigator.serviceWorker.ready;
+  reg.showNotification("📈 Aktievagt", { body: "Sådan ser en besked fra Aktievagt ud.", icon: "ikon-192.png", badge: "badge-96.png", tag: "test" });
+});
+
+// Åbn en aktie direkte fra en notifikation (#aktie=TICKER)
+function aabnFraAdresse(url) {
+  const m = /#aktie=([^&]+)/.exec(url || location.hash);
+  if (m && DATA) {
+    const ticker = decodeURIComponent(m[1]);
+    history.replaceState(null, "", location.pathname + location.search);
+    visDetalje(ticker);
+  }
+}
+window.addEventListener("hashchange", () => aabnFraAdresse());
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("message", (e) => {
+    if (e.data && e.data.type === "aabn") aabnFraAdresse(e.data.url);
+  });
+}
 
 // ---------- Start ----------
 if ("serviceWorker" in navigator) {

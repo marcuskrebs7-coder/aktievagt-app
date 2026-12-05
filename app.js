@@ -641,6 +641,13 @@ async function visPushStatus() {
     st.textContent = "Notifikationer er blokeret for Aktievagt. Slå dem til i telefonens indstillinger under Apps → Aktievagt (eller browseren) → Notifikationer.";
     return;
   }
+  const log_ = (DATA && DATA.push_status) || [];
+  if (log_.length) {
+    const s = log_[log_.length - 1];
+    const tid = new Date(s.tid).toLocaleString("da-DK", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    const res = s.app === "ok" ? "sendt ✓" : s.app;
+    $("#push-sidst").textContent = `Seneste afsendelse fra GitHub: ${tid}: ${res}${s.fejl ? " (" + s.fejl + ")" : ""}`;
+  }
   const reg = await navigator.serviceWorker.ready;
   const sub = await reg.pushManager.getSubscription();
   st.textContent = sub ? "✅ Notifikationer er slået til på denne telefon. Tryk igen, hvis du skal lave en ny kode."

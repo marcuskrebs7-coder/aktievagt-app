@@ -33,6 +33,8 @@
   </div>
 </div>
 
+<div id="saxo-ark" class="saxo-ark" hidden><div class="saxo-indhold" id="saxo-indhold"></div></div>
+
 <div id="app" hidden>
   <header class="top">
     <div>
@@ -78,6 +80,12 @@
         </div>
       </div>
       <button class="sekundaer" id="push-test" hidden>Vis en testbesked</button>
+      <h3>Saxo Bank</h3>
+      <p id="saxo-status" class="forklaring" style="margin-top:0">Hent dine beholdninger direkte fra Saxo. Du logger ind hos Saxo; din adgangskode kommer aldrig ind i Aktievagt.</p>
+      <div class="valg" data-valg="saxo-miljoe"><button data-v="SIM">Demokonto</button><button data-v="LIVE">Rigtig konto</button></div>
+      <label class="felt">App Key fra Saxos udviklerportal<input id="saxo-appkey" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+      <label class="felt">GitHub-nøgle (adgang til aktievagt)<input id="saxo-ghtoken" type="password" autocomplete="off" spellcheck="false"></label>
+      <button class="primaer" id="saxo-hent">Hent beholdning fra Saxo</button>
       <h3>Konto</h3>
       <button class="fare" id="log-ud">Log ud på denne enhed</button>
       <p class="forklaring">Koden glemmes på denne enhed. Næste gang skal du skrive den igen.</p>

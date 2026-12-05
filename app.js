@@ -437,6 +437,17 @@ function oekonomiSide() {
     `<tr><td>${datoKort(r.dato)}</td><td>${esc(r.navn)}</td><td class="tal">${tal(r.antal, 0)}</td><td class="tal ${klasse(r.gevinst_dkk)}">${kr(Math.round(r.gevinst_dkk))}</td></tr>`).join("")}</table></div>`;
   h += `</section>`;
 
+  const sx = DATA.saxo;
+  if (sx && sx.hentet) {
+    h += `<section class="kort"><h2>Saxo Bank (${sx.miljoe === "LIVE" ? "rigtig konto" : "demokonto"})</h2>
+      <p style="font-size:14px;margin-top:0">Hentet ${datoLang(sx.hentet)}: ${sx.antal} positioner${sx.kontanter != null ? `, kontanter ${tal(sx.kontanter, 0)} ${esc(sx.valuta || "")}` : ""}.
+      ${sx.aktiv ? "Bruges som din beholdning." : "Bruges ikke som beholdning endnu. Skift <code>kilde: saxo</code> i indstillinger.yaml, når du vil."}</p>
+      ${sx.alder_dage > 14 ? `<div class="note">ⓘ Det er ${Math.round(sx.alder_dage)} dage siden, beholdningen blev hentet. Hent den igen under ⚙︎, hvis du har handlet.</div>` : ""}
+      ${(sx.oversat || []).length ? `<h3>Sådan bliver den oversat</h3><ul class="punkt-liste">${sx.oversat.map(o => `<li>${esc(o.navn)} → <b>${esc(o.ticker)}</b> · ${tal(o.antal, 0)} stk.</li>`).join("")}</ul>` : ""}
+      ${(sx.mangler || []).length ? `<div class="note">ⓘ Kunne ikke finde en Yahoo-kode for: ${sx.mangler.map(esc).join(", ")}. Tilføj dem under <code>saxo_oversaettelse</code> i portefolje.yaml.</div>` : ""}
+    </section>`;
+  }
+
   const alle = DATA.aktier.flatMap(a => (a.handler || []).map(x => ({ ...x, navn: a.navn, ticker: a.ticker })));
   if (alle.length) {
     alle.sort((a, b) => b.dato.localeCompare(a.dato));
@@ -608,7 +619,7 @@ function anvendIndstillinger() {
   document.querySelectorAll("[data-valg=tema] button").forEach(b => b.classList.toggle("aktiv", b.dataset.v === tema));
   document.querySelectorAll("[data-valg=skrift] button").forEach(b => b.classList.toggle("aktiv", b.dataset.v === (lagerHent(LAGER_SKRIFT) || "1")));
 }
-$("#indstillinger-knap").addEventListener("click", () => { anvendIndstillinger(); visPushStatus(); $("#indstillinger").hidden = false; });
+$("#indstillinger-knap").addEventListener("click", () => { anvendIndstillinger(); visPushStatus(); visSaxoIndstillinger(); $("#indstillinger").hidden = false; });
 $("#luk-indstillinger").addEventListener("click", () => { $("#indstillinger").hidden = true; });
 $("#indstillinger").addEventListener("click", (ev) => {
   if (ev.target.id === "indstillinger") { $("#indstillinger").hidden = true; return; }
@@ -712,8 +723,113 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+// ---------- Saxo Bank ----------
+const SAXO = {
+  SIM: { auth: "https://sim.logonvalidation.net", gw: "https://gateway.saxobank.com/sim/openapi", navn: "demokonto" },
+  LIVE: { auth: "https://live.logonvalidation.net", gw: "https://gateway.saxobank.com/openapi", navn: "rigtig konto" },
+};
+const L_MILJOE = "aktievagt-saxo-miljoe", L_APPKEY = "aktievagt-saxo-appkey", L_GH = "aktievagt-gh-token", L_STATE = "aktievagt-saxo-state";
+function saxoMiljoe() { return lagerHent(L_MILJOE) === "LIVE" ? "LIVE" : "SIM"; }
+function githubEjer() {
+  return lagerHent("aktievagt-gh-ejer") || (location.hostname.endsWith(".github.io") ? location.hostname.split(".")[0] : null);
+}
+function visSaxoIndstillinger() {
+  $("#saxo-appkey").value = lagerHent(L_APPKEY) || "";
+  $("#saxo-ghtoken").value = lagerHent(L_GH) || "";
+  document.querySelectorAll("[data-valg=saxo-miljoe] button").forEach(b => b.classList.toggle("aktiv", b.dataset.v === saxoMiljoe()));
+  const sx = DATA && DATA.saxo;
+  if (sx && sx.hentet) {
+    $("#saxo-status").textContent = `Senest hentet ${new Date(sx.hentet).toLocaleString("da-DK", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} (${sx.miljoe === "LIVE" ? "rigtig konto" : "demokonto"}, ${sx.antal} positioner). ` +
+      (sx.aktiv ? "Bruges som din beholdning." : "Bruges ikke som beholdning endnu (kilde: portefolje i indstillinger.yaml).");
+  }
+}
+document.querySelector("[data-valg=saxo-miljoe]").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button"); if (!b) return;
+  lagerGem(L_MILJOE, b.dataset.v); visSaxoIndstillinger();
+});
+$("#saxo-hent").addEventListener("click", () => {
+  const appkey = $("#saxo-appkey").value.trim(), gh = $("#saxo-ghtoken").value.trim();
+  if (!appkey) { $("#saxo-status").textContent = "Skriv din App Key fra Saxos udviklerportal."; return; }
+  if (!gh) { $("#saxo-status").textContent = "Skriv din GitHub-nøgle, så beholdningen kan gemmes."; return; }
+  lagerGem(L_APPKEY, appkey); lagerGem(L_GH, gh);
+  const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, "0")).join("");
+  lagerGem(L_STATE, state);
+  const m = SAXO[saxoMiljoe()];
+  location.href = `${m.auth}/authorize?response_type=token&client_id=${encodeURIComponent(appkey)}&state=${state}` +
+    `&redirect_uri=${encodeURIComponent(location.origin + location.pathname)}`;
+});
+
+async function saxoGet(token, sti) {
+  const r = await fetch(SAXO[saxoMiljoe()].gw + sti, { headers: { Authorization: "Bearer " + token } });
+  if (r.status === 401) throw new Error("Saxo afviste adgangen (login udløbet). Prøv igen.");
+  if (!r.ok) throw new Error(`Saxo svarede ${r.status} på ${sti.split("?")[0]}`);
+  return r.json();
+}
+async function saxoHent(token) {
+  const np = await saxoGet(token, "/port/v1/netpositions/me?FieldGroups=NetPositionBase,NetPositionView,DisplayAndFormat&$top=500");
+  let bal = {};
+  try { bal = await saxoGet(token, "/port/v1/balances/me"); } catch { /* saldo er ikke afgørende */ }
+  const positioner = (np.Data || []).map(x => {
+    const b = x.NetPositionBase || {}, v = x.NetPositionView || {}, d = x.DisplayAndFormat || {};
+    return { symbol: d.Symbol, beskrivelse: d.Description, valuta: d.Currency, aktivtype: b.AssetType, uic: b.Uic,
+             antal: b.Amount, kostkurs: v.AverageOpenPrice ?? b.OpenPrice ?? null, kurs: v.CurrentPrice ?? null,
+             vaerdi: v.MarketValue ?? v.MarketValueInBaseCurrency ?? null };
+  }).filter(p => p.antal);
+  // ISIN gør det lettere at finde fonde hos Yahoo (valgfrit)
+  try {
+    if (positioner.length) {
+      const uics = positioner.map(p => p.uic).join(","), typer = [...new Set(positioner.map(p => p.aktivtype))].join(",");
+      const det = await saxoGet(token, `/ref/v1/instruments/details?Uics=${uics}&AssetTypes=${typer}`);
+      for (const d of det.Data || []) {
+        const p = positioner.find(x => x.uic === d.Uic);
+        if (p && (d.Isin || d.IsinCode)) p.isin = d.Isin || d.IsinCode;
+      }
+    }
+  } catch { /* uden ISIN */ }
+  return { hentet: new Date().toISOString(), miljoe: saxoMiljoe(), valuta: bal.Currency || null,
+           kontanter: bal.CashBalance ?? null, samlet_vaerdi: bal.TotalValue ?? null, positioner };
+}
+async function gemPaaGitHub(indhold) {
+  const ejer = githubEjer(), token = lagerHent(L_GH);
+  if (!ejer) throw new Error("Kunne ikke finde dit GitHub-brugernavn.");
+  const url = `https://api.github.com/repos/${ejer}/aktievagt/contents/saxo_beholdning.json`;
+  const h = { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
+  let sha;
+  const g = await fetch(url, { headers: h });
+  if (g.ok) sha = (await g.json()).sha;
+  else if (g.status === 401 || g.status === 403) throw new Error("GitHub afviste nøglen. Tjek at den har adgang til aktievagt med Contents: Read and write.");
+  const tekst = JSON.stringify(indhold, null, 1);
+  const r = await fetch(url, { method: "PUT", headers: { ...h, "Content-Type": "application/json" },
+    body: JSON.stringify({ message: "Saxo-beholdning hentet " + new Date().toLocaleString("da-DK"), content: btoa(unescape(encodeURIComponent(tekst))), sha }) });
+  if (!r.ok) throw new Error(`GitHub kunne ikke gemme filen (${r.status}).`);
+}
+async function saxoTilbage() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  history.replaceState(null, "", location.pathname + location.search);
+  const ark = $("#saxo-ark"), ind = $("#saxo-indhold");
+  ark.hidden = false;
+  const afslut = (html) => {
+    ind.innerHTML = html + `<button class="primaer" id="saxo-fortsaet" style="margin-top:16px">Fortsæt til Aktievagt</button>`;
+    $("#saxo-fortsaet").addEventListener("click", () => { ark.hidden = true; start(); });
+  };
+  const forventet = lagerHent(L_STATE); lagerSlet(L_STATE);
+  if (p.get("error")) return afslut(`<h1>Saxo-login blev afbrudt</h1><p>${esc(p.get("error_description") || p.get("error"))}</p>`);
+  if (!p.get("access_token") || p.get("state") !== forventet) return afslut(`<h1>Noget gik galt</h1><p>Svaret fra Saxo kunne ikke bekræftes. Prøv igen.</p>`);
+  ind.innerHTML = `<h1>Henter fra Saxo …</h1><p class="daempet">Dine positioner og din saldo hentes og gemmes på GitHub.</p>`;
+  try {
+    const data = await saxoHent(p.get("access_token"));
+    await gemPaaGitHub(data);
+    const valutaTekst = data.valuta ? " " + esc(data.valuta) : "";
+    afslut(`<h1>✅ Hentet fra Saxo</h1>
+      <p>${data.positioner.length} positioner fra din ${SAXO[data.miljoe].navn}${data.kontanter != null ? `, kontanter ${tal(data.kontanter, 0)}${valutaTekst}` : ""}. Gemt på GitHub, så næste kørsel kan bruge dem.</p>
+      <section class="kort"><ul class="punkt-liste">${data.positioner.map(x => `<li><b>${esc(x.beskrivelse || x.symbol)}</b> · ${tal(x.antal, 0)} stk.${x.kostkurs != null ? ` · købt til ${tal(x.kostkurs, 2)} ${esc(x.valuta || "")}` : ""}<br><span class="daempet">${esc(x.symbol || "")}</span></li>`).join("") || "<li>Ingen positioner på kontoen.</li>"}</ul></section>`);
+  } catch (e) {
+    afslut(`<h1>Det lykkedes ikke</h1><p>${esc(e.message || e)}</p>`);
+  }
+}
+
 // ---------- Start ----------
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js").catch(() => {});
 }
-start();
+if (/(access_token|error)=/.test(location.hash) && lagerHent(L_STATE)) saxoTilbage(); else start();

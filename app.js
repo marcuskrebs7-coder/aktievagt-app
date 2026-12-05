@@ -208,14 +208,14 @@ function aktierListe() {
       <span class="under">${a.fond ? "Indeksfond" : chip(a.ai) || esc(a.sektor)} · andel ${pct(a.vaegt, 0, false)}</span>
       <span class="hoejre under"><span class="${klasse(a.dag_pct)}">${pct(a.dag_pct)}</span> i dag · <span class="${klasse(a.gevinst_pct)}">${pct(a.gevinst_pct, 0)}</span> i alt</span>
     </button></li>`).join("")}</ul></section>
-    <div style="margin-top:4px">${testNote(true)}</div>
+    <div style="margin-top:4px">${harAI() ? testNote(true) : ""}</div>
     <p class="ansvar">Tryk på en aktie for AI-vurdering, nyheder, nøgletal og graf.</p>`;
 }
 
 function koebListe() {
   if (!DATA.muligheder.length) return `<section class="kort"><p class="tom">Ingen aktier på søgelisten ser særligt lovende ud i dag.</p></section>`;
   return `<p class="daempet" style="font-size:14px;margin:4px 4px 12px">Aktier du ikke ejer, der scorer højt på tal-signalerne. Kandidater, der er værd at undersøge nærmere.</p>
-  <div style="margin:0 0 12px">${testNote(true)}</div>
+  <div style="margin:0 0 12px">${harAI() ? testNote(true) : `<div class="note">ⓘ Kandidaterne er fundet ud fra tal-signaler (kursudvikling og nøgletal), som i test ikke har ramt bedre end tilfældigt. Brug dem som idéer til at undersøge nærmere.</div>`}</div>
   <section class="kort"><ul class="liste">${DATA.muligheder.map(a => `<li>
     <button class="raekke" data-aktie="${esc(a.ticker)}">
       <span class="navn">${esc(a.navn)}</span>
@@ -233,6 +233,10 @@ document.addEventListener("click", (ev) => {
 });
 $("#tilbage").addEventListener("click", () => history.back());
 window.addEventListener("popstate", () => { $("#detalje").hidden = true; document.body.style.overflow = ""; });
+
+function harAI() {
+  return [...DATA.aktier, ...DATA.muligheder].some(a => a.ai);
+}
 
 function testNote(kort = false) {
   const t = (DATA.ai_test || []).filter(x => x.antal >= 20);

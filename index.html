@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://gateway.saxobank.com https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aktievagt</title>
+<meta name="description" content="Dine aktier, nyheder, AI-vurderinger og købsmuligheder.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Aktievagt">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="ikon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="login" class="login" hidden>
+  <div class="login-kort">
+    <img src="ikon-192.png" alt="" class="login-ikon">
+    <h1>Aktievagt</h1>
+    <p class="daempet">Skriv din kode for at se dine aktier.</p>
+    <form id="login-form" autocomplete="on">
+      <input type="text" name="username" value="aktievagt" autocomplete="username" hidden>
+      <input id="kode" type="password" autocomplete="current-password" placeholder="Kode" aria-label="Kode" required>
+      <label class="husk"><input id="husk" type="checkbox" checked> Husk på denne enhed</label>
+      <button type="submit" id="login-knap">Åbn</button>
+      <p id="login-fejl" class="fejl" role="alert"></p>
+    </form>
+  </div>
+</div>
+
+<div id="saxo-ark" class="saxo-ark" hidden><div class="saxo-indhold" id="saxo-indhold"></div></div>
+
+<div id="app" hidden>
+  <header class="top">
+    <div>
+      <div class="top-titel" id="top-titel">Aktievagt</div>
+      <div class="top-under daempet" id="opdateret"></div>
+    </div>
+    <div class="top-knapper">
+      <button class="ikon-knap" id="opdater" aria-label="Opdater">⟳</button>
+      <button class="ikon-knap" id="indstillinger-knap" aria-label="Indstillinger">⚙︎</button>
+    </div>
+  </header>
+
+  <main id="indhold"></main>
+
+  <section id="detalje" class="detalje" hidden aria-modal="true" role="dialog">
+    <header class="top">
+      <button class="tilbage" id="tilbage" aria-label="Tilbage">‹ Tilbage</button>
+    </header>
+    <div id="detalje-indhold" class="detalje-indhold"></div>
+  </section>
+
+  <section id="indstillinger" class="ark" hidden role="dialog" aria-modal="true" aria-label="Indstillinger">
+    <div class="ark-indhold">
+      <div class="ark-top"><h2>Indstillinger</h2><button class="ikon-knap" id="luk-indstillinger" aria-label="Luk">✕</button></div>
+      <h3>Tema</h3>
+      <div class="valg" data-valg="tema">
+        <button data-v="auto">Automatisk</button><button data-v="light">Lys</button><button data-v="dark">Mørk</button>
+      </div>
+      <h3>Skriftstørrelse</h3>
+      <div class="valg" data-valg="skrift">
+        <button data-v="1">Normal</button><button data-v="1.12">Stor</button><button data-v="1.25">Ekstra stor</button>
+      </div>
+      <h3>Notifikationer</h3>
+      <p id="push-status" class="forklaring" style="margin-top:0"></p>
+      <p id="push-sidst" class="forklaring"></p>
+      <button class="primaer" id="push-til">Slå notifikationer til</button>
+      <div id="push-kode-boks" hidden>
+        <p class="forklaring">Sidste trin: kopiér koden herunder og gem den på GitHub som secret med navnet <b>PUSH_ABONNEMENT</b>. Derefter kommer beskederne fra næste kørsel.</p>
+        <textarea id="push-kode" readonly rows="4" aria-label="Kode til GitHub"></textarea>
+        <div class="knap-raekke">
+          <button id="push-kopier">Kopiér kode</button>
+          <a id="push-github" class="knap" target="_blank" rel="noopener">Åbn GitHub</a>
+        </div>
+      </div>
+      <button class="sekundaer" id="push-test" hidden>Vis en testbesked</button>
+      <h3>Saxo Bank</h3>
+      <p id="saxo-status" class="forklaring" style="margin-top:0">Hent dine beholdninger direkte fra Saxo. Du logger ind hos Saxo; din adgangskode kommer aldrig ind i Aktievagt.</p>
+      <div class="valg" data-valg="saxo-miljoe"><button data-v="SIM">Demokonto</button><button data-v="LIVE">Rigtig konto</button></div>
+      <label class="felt">App Key fra Saxos udviklerportal<input id="saxo-appkey" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+      <label class="felt">GitHub-nøgle (adgang til aktievagt)<input id="saxo-ghtoken" type="password" autocomplete="off" spellcheck="false"></label>
+      <p style="margin:-4px 0 12px"><button class="link-knap" id="saxo-ghtest" type="button">Test GitHub-nøglen</button> <span id="saxo-ghsvar" class="forklaring"></span></p>
+      <button class="primaer" id="saxo-hent">Hent beholdning fra Saxo</button>
+      <h3>Konto</h3>
+      <button class="fare" id="log-ud">Log ud på denne enhed</button>
+      <p class="forklaring">Koden glemmes på denne enhed. Næste gang skal du skrive den igen.</p>
+      <p class="forklaring" id="app-version"></p>
+    </div>
+  </section>
+
+  <nav class="faner" id="faner">
+    <button data-fane="oversigt" class="aktiv"><span>◉</span>Oversigt</button>
+    <button data-fane="aktier"><span>≡</span>Aktier</button>
+    <button data-fane="koeb"><span>✦</span>Køb</button>
+    <button data-fane="oekonomi"><span>kr</span>Økonomi</button>
+    <button data-fane="sikkerhed"><span>◎</span>Test</button>
+  </nav>
+</div>
+
+<script src="marked.min.js"></script>
+<script src="purify.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
